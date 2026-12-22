@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d1f23">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Lig 4 — motor sugere as amarelas</title>
+<meta name="claude:search" content="Tabuleiro de Lig 4 (Connect Four, quatro em linha) para celular em que a pessoa joga com as duas cores. Um motor que calcula até o fim da partida mostra com uma seta a melhor coluna para as amarelas, as vermelhas ou ambas, e a nota de cada coluna: vence, empata ou perde, e em quantas jogadas. Relógio por jogada, desfazer, tela cheia, tema claro e escuro e cópia da partida.">
+<style>
+:root{
+  --bg:#f4f1ea; --fg:#1d1f23; --muted:#6b6f76; --panel:#ffffff; --line:#ddd6c8;
+  --board:#1f5fc4; --board2:#174a9c; --hole:#e3ddcf; --cap:#d32f2f; --good:#2e7d32; --even:#6b6f76; --arrow2:#ff9800; --btn:#e9e3d6; --btnfg:#1d1f23; --accent:#1e88e5;
+}
+html.dark{
+  --bg:#15171a; --fg:#e8e6e1; --muted:#9aa0a6; --panel:#1f2226; --line:#30343a;
+  --board:#1b4f9f; --board2:#123a78; --hole:#0f1113; --btn:#2a2e34; --btnfg:#e8e6e1; --cap:#ff6b62; --good:#66bb6a; --even:#9aa0a6;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font:15px/1.35 system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;overflow-x:hidden}
+#app{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom))}
+button svg{display:block;margin:auto}
+header{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+header h1{font-size:17px;margin:0;flex:1;font-weight:650;letter-spacing:.2px}
+button{font:inherit;color:var(--btnfg);background:var(--btn);border:1px solid var(--line);border-radius:10px;min-height:44px;min-width:44px;padding:0 12px;cursor:pointer}
+button:active{filter:brightness(.92)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:#fff;border-color:transparent}
+.clocks{display:flex;gap:6px;margin:6px 0}
+.clock{flex:1;display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.clock b{font-size:20px}
+.clock.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.clock.zero b{color:var(--cap);animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{opacity:.15}}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.sw.r{background:#e23b32;border:1px solid #9c1f18}.sw.y{background:#ffc61a;border:1px solid #a87a00}
+#boardWrap{position:relative;width:100%;aspect-ratio:1/1;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#board{width:100%;height:100%;display:block;border-radius:6px}
+.info{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin-top:6px;font-size:13.5px}
+.info > div{margin:1px 0}
+.muted{color:var(--muted)}
+#msg{min-height:20px;font-weight:600}
+#msg.chk{color:var(--cap)}
+#changed{display:none;margin-left:6px;padding:0 6px;border-radius:6px;background:var(--arrow2);color:#000;font-size:12px;opacity:0;transition:opacity .25s}
+#changed.on{display:inline-block;opacity:1}
+#moves{max-height:2.8em;overflow-y:auto;font-variant-numeric:tabular-nums;word-spacing:2px}
+#moves b{font-weight:600;color:var(--muted)}
+.bar{display:flex;gap:6px;margin-top:6px}
+.bar button{flex:1;padding:0 6px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.modal.on{display:flex}
+.card{background:var(--panel);color:var(--fg);border-radius:14px;padding:16px;max-width:360px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35);text-align:center}
+.card h2{margin:0 0 8px;font-size:18px}
+.card .lbl{font-size:13px;color:var(--muted);margin:10px 0 4px;text-align:left}
+.seg{display:flex;gap:4px}
+.seg button{flex:1;padding:0 4px}
+.seg button.on{background:var(--accent);color:#fff;border-color:transparent}
+.card .row{display:flex;gap:6px;justify-content:center;margin-top:14px}
+.card .row button{flex:1}
+#logBox .card{max-width:520px;text-align:left}
+#logTxt{width:100%;height:55vh;font:12px/1.35 ui-monospace,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px}
+#endMsg{display:none;margin-top:6px;padding:9px 10px;border-radius:10px;background:var(--accent);color:#fff;font-weight:650;text-align:center}
+#endMsg.on{display:block}
+.arrow.pulse{animation:pulse 1s ease-out}
+@keyframes pulse{0%{transform:translateY(-14px)}50%{transform:translateY(6px)}}
+.drop{animation:drop var(--t) cubic-bezier(.5,0,.9,.6)}
+@keyframes drop{from{transform:translateY(var(--from))}}
+#board{cursor:pointer}
+#board rect{outline:none}#board rect:focus-visible{stroke:var(--arrow2);stroke-width:6}
+#board text{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.arrow.pulse,.drop,.clock.zero b{animation:none}}
+/* tela cheia */
+#fsBar{display:none}
+body.fs #app{max-width:none;padding:0;height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center}
+body.fs header,body.fs .info,body.fs .bar,body.fs #endMsg,body.fs .clocks{display:none!important}
+body.fs #fsBar{display:flex;align-items:center;gap:4px;width:var(--bs);height:44px;flex:0 0 44px;padding:0 2px}
+body.fs #fsBar .mini{flex:1;font-size:12px;display:flex;align-items:center;gap:4px;padding:0 6px;height:26px;border-radius:7px;background:var(--panel);border:1px solid var(--line);font-variant-numeric:tabular-nums;justify-content:space-between}
+body.fs #fsBar .mini.active{border-color:var(--accent)}
+body.fs #fsBar .mini.zero b{color:var(--cap);animation:blink .6s steps(2) infinite}
+body.fs #fsBar button{min-height:44px;min-width:44px;padding:0 6px;font-size:12px;background:transparent;border:none;color:var(--muted)}
+body.fs #fsBar button span{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+body.fs #boardWrap{width:var(--bs);height:var(--bs);flex:0 0 auto}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 id="title">Lig 4 · amarelas</h1>
+    <button id="btnEval" title="Mostrar a nota de cada coluna" aria-label="Notas das colunas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 20v-6M12 20V4M19 20v-10"/></svg></button>
+    <button id="btnTheme" title="Tema claro/escuro" aria-label="Tema"><svg width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    <button id="btnFs" title="Tela cheia" aria-label="Tela cheia"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  </header>
+  <div class="clocks">
+    <div class="clock" id="clkR"><span><i class="sw r"></i>Vermelhas</span><b id="tR">15.0</b></div>
+    <div class="clock" id="clkY"><span><i class="sw y"></i>Amarelas</span><b id="tY">15.0</b></div>
+  </div>
+  <div id="fsBar">
+    <div class="mini" id="fR"><span><i class="sw r"></i></span><b id="fRt">15</b></div>
+    <button id="btnUndoFs" aria-label="Desfazer jogada"><span>↶ Desfazer</span></button>
+    <div class="mini" id="fY"><span><i class="sw y"></i></span><b id="fYt">15</b></div>
+    <button id="btnFsExit" aria-label="Sair da tela cheia"><span>✕</span></button>
+  </div>
+  <div id="boardWrap"><svg id="board" viewBox="0 0 700 700" role="group" aria-label="Tabuleiro de Lig 4"></svg></div>
+  <div id="endMsg" role="status"></div>
+  <div class="info">
+    <div id="msg">—</div>
+    <div><span class="muted">Sugestão:</span> <span id="eng">—</span><span id="changed">mudou</span></div>
+    <div id="legend" class="muted">Notas: <b>V</b> vence · <b>E</b> empata · <b>D</b> perde; o número é em quantas jogadas</div>
+    <div><span class="muted">Cálculo:</span> <span id="calc">—</span></div>
+    <div><span class="muted">Memória:</span> <span id="memv">0</span> <span class="muted">posições resolvidas neste aparelho</span></div>
+    <div id="moves" class="muted"></div>
+  </div>
+  <div class="bar">
+    <button id="btnUndo">↶ Desfazer jogada</button>
+    <button id="btnNew">Nova partida</button>
+  </div>
+  <div class="bar">
+    <button id="btnLog">Copiar partida</button>
+    <button id="btnLogs">Partidas salvas</button>
+  </div>
+</div>
+
+<div id="overlay" class="modal"><div class="card">
+  <h2>Nova partida</h2>
+  <div class="muted" style="font-size:13px">Você joga com as duas cores: toque na coluna para soltar a pedra. O motor mostra com uma seta a melhor coluna do lado escolhido.</div>
+  <div class="lbl">Sugerir as jogadas de</div>
+  <div class="seg" id="segSide"><button data-v="y"><i class="sw y"></i>Amarelas</button><button data-v="r"><i class="sw r"></i>Vermelhas</button><button data-v="a">Ambas</button></div>
+  <div class="lbl">Quem começa</div>
+  <div class="seg" id="segFirst"><button data-v="r"><i class="sw r"></i>Vermelhas</button><button data-v="y"><i class="sw y"></i>Amarelas</button></div>
+  <div class="lbl">Tempo por jogada</div>
+  <div class="seg" id="segTime"><button data-v="10">10 s</button><button data-v="15">15 s</button><button data-v="30">30 s</button><button data-v="60">60 s</button></div>
+  <div class="row"><button id="btnCancel">Cancelar</button><button id="btnStart" class="primary">Começar</button></div>
+</div></div>
+
+<div id="logBox" class="modal"><div class="card">
+  <h2 id="logTitle">Partida</h2>
+  <div class="muted" id="logHint" style="font-size:13px;margin-bottom:6px"></div>
+  <textarea id="logTxt" readonly aria-label="Texto da partida"></textarea>
+  <div class="row"><button id="logCopy" class="primary">Copiar</button><button id="logClose">Fechar</button></div>
+</div></div>
+
+<script src="engine.js"></script>
+<script src="livro.js"></script>
+<script src="app.js"></script>
+<script>try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(function(){})}catch(e){}</script>
+</body>
+</html>
