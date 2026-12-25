@@ -53,8 +53,9 @@ function movesToWin(s, n) { const winnerPlayed = s > 0 ? n >> 1 : (n + 1) >> 1; 
 let compiled = null;
 function bytes() { const s = atob(WASM), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
 async function createSolver(livro) {
-  compiled = compiled || WebAssembly.compile(bytes());
-  const x = (await WebAssembly.instantiate(await compiled, {})).exports;
+  let x;
+  try { compiled = compiled || WebAssembly.compile(bytes()); x = (await WebAssembly.instantiate(await compiled, {})).exports; }
+  catch (e) { if (!G.motorJS) throw e; x = G.motorJS(); } // sem WebAssembly: motor em JavaScript, mais lento
   if (livro) {
     const n = x.bookEnum();
     if (livro.length === n) { for (let i = 0; i < n; i++) x.bookPut(i, livro.charCodeAt(i) - 83); x.bookFinish(); }
@@ -76,14 +77,14 @@ async function createSolver(livro) {
       return out;
     },
     // resolve em fatias, para poder ser interrompido; devolve null se cancelado
-    async solve(pos, weak) {
+    async solve(pos, weak, maxSlice = 1e9) {
       const id = ++run; let slice = 1.5e6, nodes = 0;
       x.set(pos[0], pos[1], pos[2], pos[3], pos[4], weak ? 1 : 0);
       for (;;) {
         const s = x.run(slice); nodes += x.nodeCount();
         if (s !== ABORT) return { score: s, nodes };
         await pause(); if (id !== run) return null;
-        slice = Math.min(slice * 1.3, 1e9);
+        slice = Math.min(slice * 1.3, maxSlice);
       }
     },
   };
