@@ -176,9 +176,9 @@ function bestCol() { // melhor coluna conhecida até agora, ou -1
 }
 function plural(n) { return n + (n === 1 ? ' jogada' : ' jogadas'); }
 function evalText(c) {
-  if (job.cls[c] === null) return `provisória (prof ${job.quick.depth}), ainda calculando`;
+  if (job.cls[c] === null) return 'provisória, calculando…';
   if (job.ex[c] === null) return ['perde', 'empate', 'vence'][job.cls[c] + 1];
-  const s = job.ex[c]; if (!s) return 'empate com jogo perfeito';
+  const s = job.ex[c]; if (!s) return 'empate';
   return (s > 0 ? 'vence em ' : 'perde em ') + plural(X.movesToWin(s, B.n));
 }
 function show() {
@@ -186,10 +186,10 @@ function show() {
   if (c >= 0) {
     if (st.arrow >= 0 && st.arrow !== c) { st.pulse = true; const e = $('changed'); e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 1000); }
     st.arrow = c;
-    $('eng').textContent = `${NAME[turn()]}: coluna ${c + 1} · ${evalText(c)}`;
+    $('eng').textContent = `coluna ${c + 1} · ${evalText(c)}`;
   } else $('eng').textContent = 'calculando…';
   const nn = J.nodes >= 1e6 ? (J.nodes / 1e6).toFixed(1).replace('.', ',') + ' M' : J.nodes >= 1e3 ? Math.round(J.nodes / 1e3) + ' mil' : J.nodes;
-  $('calc').textContent = J.done ? `completo até o fim da partida · ${(J.ms / 1000).toFixed(1).replace('.', ',')} s` + (J.nodes > 100 ? ` · ${nn} posições` : ' · livro/memória') : `calculando até o fim da partida… ${nn} posições`;
+  $('calc').textContent = J.done ? `completo até o fim · ${(J.ms / 1000).toFixed(1).replace('.', ',')} s` + (J.nodes > 100 ? ` · ${nn} posições` : ' · livro/memória') : `calculando… ${nn} posições`;
   render();
 }
 
@@ -254,13 +254,14 @@ function onPosition() {
   B = X.board(st.moves);
   st.over = B.win ? { winner: colorOf(1 - B.side) } : B.n === X.CELLS ? { winner: null } : null;
   st.arrow = -1; st.turnStart = performance.now(); st.clockZero = false;
-  updatePanel(); startThinking(); if (!job) render();
+  updatePanel(); fit(); startThinking(); if (!job) render();
   saveCurrent();
   if (st.over) saveGame();
 }
 function updatePanel() {
   $('title').textContent = st.suggest === 'a' ? 'Lig 4 · as duas' : 'Lig 4 · ' + NAME[st.suggest];
-  const box = $('moves'); box.textContent = st.moves.length ? 'Colunas jogadas: ' + st.moves.map(c => c + 1).join(' ') : ''; box.scrollTop = box.scrollHeight;
+  const box = $('moves'); box.textContent = st.moves.length ? 'Colunas jogadas: ' + st.moves.map(c => c + 1).join(' ') : ''; box.scrollLeft = box.scrollWidth;
+  root.classList.toggle('over', !!st.over);
   const msg = $('msg'), end = $('endMsg');
   msg.classList.remove('chk'); end.classList.remove('on');
   if (!st.started) { msg.textContent = 'Comece uma nova partida.'; return; }
@@ -321,6 +322,7 @@ $('logClose').onclick = () => $('logBox').classList.remove('on');
 
 // ---------- botões ----------
 function undo() { if (!st.moves.length) return; st.moves.pop(); st.notes.length = st.moves.length; onPosition(); }
+$('btnNewFs').onclick = () => $('btnNew').onclick();
 $('btnUndo').onclick = undo; $('btnUndoFs').onclick = undo;
 function segSet(id, v) { for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === String(v)); }
 function segVal(id) { return $(id).querySelector('.on').dataset.v; }
@@ -334,17 +336,43 @@ $('btnStart').onclick = () => {
   $('overlay').classList.remove('on');
   onPosition();
 };
-function evalBtn() { $('btnEval').setAttribute('aria-pressed', prefs.evals); $('btnEval').style.opacity = prefs.evals ? 1 : .5; $('legend').style.display = prefs.evals ? '' : 'none'; }
+function evalBtn() { $('btnEval').setAttribute('aria-pressed', prefs.evals); $('btnEval').style.opacity = prefs.evals ? 1 : .5; $('legend').style.display = prefs.evals ? '' : 'none'; fit(); }
 $('btnEval').onclick = () => { prefs.evals = !prefs.evals; savePrefs(); evalBtn(); render(); };
 $('btnTheme').onclick = () => { prefs.dark = !prefs.dark; document.documentElement.classList.toggle('dark', prefs.dark); savePrefs(); };
 
-// tela cheia
-function fitBoard() {
-  if (!document.body.classList.contains('fs')) return;
-  document.documentElement.style.setProperty('--bs', Math.floor(Math.min(innerWidth, innerHeight - 46)) + 'px');
+// ---------- tela ajustável: maior tabuleiro que couber, com o máximo de informação que ainda deixa ele grande ----------
+const root = document.documentElement;
+function setLayout(level, side, bs, cw) {
+  for (let i = 0; i < 5; i++) root.classList.toggle('l' + i, i === level);
+  root.classList.toggle('side', side);
+  root.style.setProperty('--bs', bs + 'px'); root.style.setProperty('--cw', cw + 'px');
+}
+function measure(level, side) { // tamanho do tabuleiro nesse arranjo
+  setLayout(level, side, 100, 100);
+  const app = $('app'), cs = getComputedStyle(app), gap = parseFloat(cs.rowGap) || 0;
+  const W = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = app.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const minCol = level < 3 ? 250 : 150;
+  let bs, cw;
+  if (side) { bs = Math.floor(Math.min(H, W - gap - minCol)); cw = Math.min(420, W - gap - bs); } else { bs = 0; cw = Math.min(W, Math.max(520, H * .7)); }
+  root.style.setProperty('--cw', cw + 'px');
+  const hid = getComputedStyle($('bottom')).display === 'none', h = $('top').offsetHeight + (hid ? 0 : $('bottom').offsetHeight);
+  if (side) { if (h + gap > H) bs = 0; } else bs = Math.floor(Math.min(cw, H - h - gap * (hid ? 1 : 2)));
+  return { level, side, bs, cw };
+}
+function fit() {
+  const fs = document.body.classList.contains('fs'), all = [];
+  for (let l = fs ? 4 : 0; l < 5; l++) for (const side of [false, true]) all.push(measure(l, side));
+  const max = Math.max(...all.map(o => o.bs));
+  let pick = null;
+  for (let l = 0; l < 5 && !pick; l++) {
+    const o = all.filter(x => x.level === l).sort((a, b) => b.bs - a.bs)[0];
+    if (o && o.bs > 0 && o.bs >= max * (l < 3 ? .88 : l === 3 ? .7 : 0)) pick = o;
+  }
+  pick = pick || all[all.length - 1];
+  setLayout(pick.level, pick.side, Math.max(pick.bs, 60), pick.cw);
 }
 function enterFs() {
-  document.body.classList.add('fs'); fitBoard();
+  document.body.classList.add('fs'); fit();
   try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); } catch (e) {}
 }
 function exitFs() {
@@ -353,8 +381,8 @@ function exitFs() {
 }
 $('btnFs').onclick = enterFs; $('btnFsExit').onclick = exitFs;
 let wasFs = false;
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && wasFs && document.body.classList.contains('fs')) exitFs(); wasFs = !!document.fullscreenElement; fitBoard(); });
-addEventListener('resize', fitBoard);
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && wasFs && document.body.classList.contains('fs')) exitFs(); wasFs = !!document.fullscreenElement; fit(); });
+addEventListener('resize', fit);
 
 // ---------- início ----------
 function boot(data) {
